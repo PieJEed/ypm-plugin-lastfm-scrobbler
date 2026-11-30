@@ -1,9 +1,10 @@
 {
   "Last.fm 记录同步": "Last.fm Scrobbler",
-  "把 YesPlayMusic 的播放记录同步到 Last.fm（正在播放 + scrobble）。": "Sync your YesPlayMusic plays to Last.fm (now playing + scrobbles).",
+  "把 YesPlayMusic 的播放记录和红心同步到 Last.fm（正在播放 + scrobble + Loved）。": "Sync your YesPlayMusic plays and hearts to Last.fm (now playing + scrobbles + Loved).",
   "YesPlayMusic MCP 地址": "YesPlayMusic MCP URL",
   "设置 → MCP 里启用本地服务后的地址，默认 http://127.0.0.1:18888": "Enable the local server in Settings → MCP. Default: http://127.0.0.1:18888",
   "Last.fm API Key": "Last.fm API Key",
+  "2026-12-01 起新建 Key 需要 Last.fm Pro；已有 Key 可以继续免费 scrobble。": "From 2026-12-01, creating a new key requires Last.fm Pro. Existing keys keep scrobbling for free.",
   "Last.fm Shared Secret": "Last.fm Shared Secret",
   "MCP Bearer Token": "MCP Bearer Token",
   "只有开启「要求 Bearer Token」时才需要填；没开就留空。": "Only needed when 'Require Bearer Token' is enabled.",
@@ -13,5 +14,11 @@
   "严格（80%）": "Strict (80%)",
   "几乎听完（95%）": "Almost finished (95%)",
   "不上报「正在播放」": "Don't send now playing",
-  "只记录听过的歌，不实时显示当前歌曲。": "Only scrobble tracks, never update the now playing status."
+  "只记录听过的歌，不实时显示当前歌曲。": "Only scrobble tracks, never update the now playing status.",
+  "同步喜欢的歌": "Sync liked songs",
+  "点亮红心时调用 track.love。Last.fm 从 2026-12-01 起要求 Key 持有者有 Pro；没有 Pro 时会跳过，不影响 scrobble。": "Calls track.love when you heart a song. From 2026-12-01 Last.fm requires the key owner to have Pro; without it the sync is skipped and scrobbling is unaffected.",
+  "开启（默认）": "On (default)",
+  "关闭": "Off",
+  "取消红心时也取消 Last.fm 的喜欢": "Unlove on Last.fm when you unheart",
+  "关闭时只单向同步「喜欢」，不会改动 Last.fm 上已有的 Loved。": "When off, hearts are only sent to Last.fm; existing Loved tracks are never touched."
 }

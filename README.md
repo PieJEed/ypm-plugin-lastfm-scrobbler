@@ -2,10 +2,11 @@
 
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![test](https://github.com/PieJEed/ypm-plugin-lastfm-scrobbler/actions/workflows/test.yml/badge.svg)](https://github.com/PieJEed/ypm-plugin-lastfm-scrobbler/actions/workflows/test.yml)
+[![release](https://img.shields.io/github/v/release/PieJEed/ypm-plugin-lastfm-scrobbler)](https://github.com/PieJEed/ypm-plugin-lastfm-scrobbler/releases)
 ![YesPlayMusic](https://img.shields.io/badge/YesPlayMusic-3.0.0%2B-6E56CF)
 ![Last.fm](https://img.shields.io/badge/Last.fm-scrobble-D51007)
 
-把 YesPlayMusic 的播放记录同步到 Last.fm：开始播放时更新「正在播放」，听够了自动 scrobble。
+把 YesPlayMusic 的播放记录同步到 Last.fm：开始播放时更新「正在播放」，听够了自动 scrobble，点亮红心也会同步成 Last.fm 的 Loved。
 
 > 非官方插件，与 YesPlayMusic、Last.fm 均无隶属关系。
 
@@ -13,6 +14,7 @@
 
 - **正在播放**：切歌时调用 `track.updateNowPlaying`（可以关掉）。
 - **自动 scrobble**：按 Last.fm 官方规则，歌长超过 30 秒且听满一半或 4 分钟（先到为准）。
+- **红心同步**：播放条 / 正在播放页点亮红心时调用 `track.love`，取消红心时可选择同时 `track.unlove`。只同步当前播放的曲目；2026-12-01 起需要 Last.fm Pro（见下）。
 - **准确的开始时间**：scrobble 的时间戳是这首歌开始播放的时间，不是提交时间。
 - **暂停不计时**：暂停、挂起、切歌都不会多算；单曲循环和点重播按新的一遍计算。
 - **拖动不重复**：同一遍播放里往回拖几十秒，不会被当成第二次播放。
@@ -47,6 +49,10 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 
 这个插件不是音乐源，不会出现在「音乐来源」里，也不影响原来的 QQ 音乐 / 本地音乐插件。
 
+### 更新
+
+插件卡片上出现 **更新** 时点一下即可；也可以在卡片 ⋯ 菜单里选 **检查更新**。更新会保留设置、登录状态和待上报队列。
+
 ## 首次配置
 
 ### 1. 打开本地 MCP 服务
@@ -63,6 +69,8 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 
 创建后会得到 **API key** 和 **Shared secret**。
 
+> 2026-12-01 起，Last.fm 要求**新建 API Key** 的账号有 Pro；已经建好的 Key 可以继续免费 scrobble。红心同步用的 `track.love` 不在免费名单里，没有 Pro 时会自动跳过，不影响 scrobble。
+
 ### 3. 填写插件设置并登录
 
 在插件卡片上点 **设置**：
@@ -75,6 +83,8 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 | MCP Bearer Token | 只有开启「要求 Bearer Token」时才需要填 |
 | 计入播放的条件 | 一般保持标准即可 |
 | 不上报「正在播放」 | 只记录听过的歌时勾选 |
+| 同步喜欢的歌 | 默认开启；红心变化时调用 `track.love`，需要 Pro |
+| 取消红心时也取消 Last.fm 的喜欢 | 默认关闭；开启后取消红心会调用 `track.unlove` |
 
 然后点 **登录**：浏览器会打开 Last.fm 授权页，点 **Allow access**，回到应用，几秒内自动完成。
 
@@ -88,7 +98,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 - `lib/plugin/plugin_source.dart:583` 只是把它转发给插件
 - 全仓库搜索 `played(`，除了这两处定义没有第三个调用点
 
-所以纯插件收不到播放事件。这个插件改为每 4 秒读一次应用自带的本地 MCP 服务里的 `get_now_playing`（当前歌曲、进度、是否在播），自己维护播放状态机。这是 3.0.0 里唯一能拿到播放进度的官方接口。
+所以纯插件收不到播放事件。这个插件改为每 4 秒读一次应用自带的本地 MCP 服务里的 `get_now_playing`（当前歌曲、进度、是否在播、是否已喜欢），自己维护播放状态机。这是 3.0.0 里唯一能拿到播放进度和红心状态的官方接口。
 
 如果以后上游把 `played` 接上，本插件也已经实现了它：会立刻刷新一次状态，不会重复记录。
 
@@ -119,6 +129,12 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 - 用 PowerShell 启动 `YesPlayMusic.exe`，控制台里 `[lastfm]` 开头的日志会打印上报结果和错误；
 - 刚登录时如果正在播放，插件要等下一首才开始计入。
 
+**点亮红心后 Last.fm 没有变成 Loved**
+- 只同步「当前播放曲目」的红心。在歌单 / 队列里给别的歌点喜欢，本地 MCP 不暴露这个状态，插件收不到；
+- 2026-12-01 起 `track.love` 需要 Key 持有者有 Pro，没有 Pro 时会跳过（日志里提示一次），scrobble 不受影响；
+- 红心要保持 4～8 秒才会提交，避免源站收藏失败回滚造成误报。
+- 已经喜欢的歌开始播放时，也会补一次 love（Last.fm 端幂等，不会重复计数）。
+
 **重复记录**
 同一首歌连续听两遍会产生两条记录（时间戳不同），这是正常的；同一遍播放不会重复提交。
 
@@ -129,10 +145,10 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 
 ```bash
 node --test        # 单元测试 + 用假 MCP / 假 Last.fm 的端到端测试
-npm run package    # 生成 dist/lastfm-scrobbler-1.0.0.zip
+npm run package    # 生成 dist/lastfm-scrobbler-*.zip
 ```
 
-测试覆盖：Last.fm 文档里的签名示例、批量参数的 ASCII 排序、30 秒 / 一半 / 4 分钟规则、暂停、单曲循环、切歌、恢复状态去重、应用挂起、离线队列，以及一条从 MCP 快照到 scrobble 请求的完整链路。
+测试覆盖：Last.fm 文档里的签名示例、批量参数的 ASCII 排序、30 秒 / 一半 / 4 分钟规则、暂停、单曲循环、切歌、恢复状态去重、应用挂起、离线队列、红心防抖与取消喜欢、非 Pro 失败退避，以及从 MCP 快照到 scrobble / love 请求的完整链路。
 
 ### 目录
 
@@ -140,6 +156,7 @@ npm run package    # 生成 dist/lastfm-scrobbler-1.0.0.zip
 plugin/            插件本体（复制到 YesPlayMusic 的就是这个目录）
   index.js         轮询、队列、错误处理、导出的 account / signIn / signOut
   tracker.js       纯状态机：什么时候算听过、什么时候 scrobble
+  likes.js         纯状态机：红心变化 → love / unlove
   lastfm.js        Last.fm 签名、授权、updateNowPlaying、scrobble
   mcp.js           本地 MCP 的 Streamable HTTP 客户端
   locales/         zh-CN / en 文案

@@ -1,8 +1,8 @@
 {
   "id": "lastfm-scrobbler",
   "name": "Last.fm 记录同步",
-  "version": "1.0.0",
-  "description": "把 YesPlayMusic 的播放记录同步到 Last.fm（正在播放 + scrobble）。",
+  "version": "1.1.0",
+  "description": "把 YesPlayMusic 的播放记录和红心同步到 Last.fm（正在播放 + scrobble + Loved）。",
   "author": "PieJEed",
   "icon": "icon.png",
   "minAppVersion": "3.0.0",
@@ -19,7 +19,8 @@
     {
       "key": "apiKey",
       "label": "Last.fm API Key",
-      "link": "https://www.last.fm/api/account/create"
+      "link": "https://www.last.fm/api/account/create",
+      "help": "2026-12-01 起新建 Key 需要 Last.fm Pro；已有 Key 可以继续免费 scrobble。"
     },
     {
       "key": "apiSecret",
@@ -48,6 +49,22 @@
       "label": "不上报「正在播放」",
       "type": "boolean",
       "help": "只记录听过的歌，不实时显示当前歌曲。"
+    },
+    {
+      "key": "syncLoves",
+      "label": "同步喜欢的歌",
+      "type": "select",
+      "help": "点亮红心时调用 track.love。Last.fm 从 2026-12-01 起要求 Key 持有者有 Pro；没有 Pro 时会跳过，不影响 scrobble。",
+      "options": [
+        { "value": "", "label": "开启（默认）" },
+        { "value": "off", "label": "关闭" }
+      ]
+    },
+    {
+      "key": "syncUnlove",
+      "label": "取消红心时也取消 Last.fm 的喜欢",
+      "type": "boolean",
+      "help": "关闭时只单向同步「喜欢」，不会改动 Last.fm 上已有的 Loved。"
     }
   ]
 }

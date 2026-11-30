@@ -1,9 +1,12 @@
 import {
   createSession,
+  loveTrack,
   requestToken,
   scrobbleBatch,
+  unloveTrack,
   updateNowPlaying,
 } from './lastfm.js';
+import { LikeSync } from './likes.js';
 import { nowPlaying } from './mcp.js';
 import { Tracker } from './tracker.js';
 
@@ -13,9 +16,11 @@ const QUEUE_KEY = 'pending';
 const AUTH_KEY = 'auth';
 const SESSION_KEY = 'session';
 const STATS_KEY = 'stats';
+const LOVE_BACKOFF_KEY = 'loveBackoffUntil';
 const MAX_PENDING = 500;
 
 const tracker = new Tracker({ mode: modeOf(host.setting('threshold')) });
+const likeSync = new LikeSync();
 
 let timer = null;
 let busy = false;
@@ -34,6 +39,8 @@ function settings() {
     mcpToken: host.setting('mcpToken').trim(),
     threshold: host.setting('threshold'),
     muteNowPlaying: host.setting('muteNowPlaying') === 'true',
+    syncLoves: host.setting('syncLoves') !== 'off',
+    syncUnlove: host.setting('syncUnlove') === 'true',
   };
 }
 
@@ -130,6 +137,49 @@ async function flush(force = false) {
   }
 }
 
+/// 把红心变化同步到 Last.fm。失败不要影响 scrobble：这里全部自己消化。
+async function sendLiked(ev, cfg) {
+  const until = Number(host.storage.get(LOVE_BACKOFF_KEY) || 0);
+  if (until > Date.now()) return;
+
+  try {
+    if (ev.kind === 'love') await loveTrack(ev.track, cfg);
+    else await unloveTrack(ev.track, cfg);
+    likeSync.markSynced(ev.kind);
+    const action = ev.kind === 'love' ? '已同步喜欢' : '已同步取消喜欢';
+    console.log(`[lastfm] ${action}：${ev.track.artist} - ${ev.track.title}`);
+  } catch (e) {
+    if (e.code === 9) {
+      host.storage.remove(AUTH_KEY);
+      likeSync.reset();
+      note('errors', 'Last.fm 登录已失效，请在插件设置里重新登录');
+      return;
+    }
+    if (e.code === 'network') {
+      host.storage.set(LOVE_BACKOFF_KEY, Date.now() + 5 * 60 * 1000);
+      note('errors', `同步喜欢失败，稍后重试：${e && e.message ? e.message : e}`);
+      return;
+    }
+    if (e.code === 29) {
+      host.storage.set(LOVE_BACKOFF_KEY, Date.now() + 60 * 60 * 1000);
+      note('errors', '同步喜欢被 Last.fm 限流，1 小时后再试');
+      return;
+    }
+    if (e.code === 26) {
+      host.storage.set(LOVE_BACKOFF_KEY, Date.now() + 24 * 60 * 60 * 1000);
+      note('errors', 'Last.fm 已停用这个 API Key，无法同步喜欢');
+      return;
+    }
+    // 2026-12-01 起 track.love 不在免费名单里，非 Pro 的 Key 会失败。
+    // 退回 24 小时再试，避免每次切歌都打一次接口。
+    host.storage.set(LOVE_BACKOFF_KEY, Date.now() + 24 * 60 * 60 * 1000);
+    note(
+      'errors',
+      `同步喜欢失败（Last.fm 从 2026-12-01 起可能要求 Pro）：${e && e.message ? e.message : e}`,
+    );
+  }
+}
+
 async function tick() {
   if (busy) return;
   busy = true;
@@ -138,6 +188,7 @@ async function tick() {
     const a = auth();
     if (!a || !cfg.apiKey || !cfg.secret) {
       tracker.reset();
+      likeSync.reset();
       return;
     }
     tracker.mode = modeOf(cfg.threshold);
@@ -167,6 +218,14 @@ async function tick() {
     else host.storage.remove(SESSION_KEY);
 
     const base = { ...cfg, sk: a.key };
+    if (cfg.syncLoves) {
+      likeSync.unlove = cfg.syncUnlove;
+      const liked = likeSync.observe(snap);
+      if (liked) await sendLiked(liked, base);
+    } else {
+      likeSync.reset();
+    }
+
     if (ev.nowPlaying && !cfg.muteNowPlaying) {
       try {
         await updateNowPlaying(ev.nowPlaying, base);
@@ -252,7 +311,9 @@ export async function signIn() {
 
 export async function signOut() {
   host.storage.remove(AUTH_KEY);
+  host.storage.remove(LOVE_BACKOFF_KEY);
   tracker.reset();
+  likeSync.reset();
   host.storage.remove(SESSION_KEY);
 }
 

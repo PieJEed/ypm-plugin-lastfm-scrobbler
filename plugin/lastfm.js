@@ -100,6 +100,15 @@ export function scrobbleBatch(entries, auth) {
   return call('track.scrobble', params, auth);
 }
 
+/// 把歌曲标成 Last.fm 的 Loved。2026-12-01 起这个接口不在免费名单里，需要 Pro。
+export function loveTrack(track, auth) {
+  return call('track.love', { artist: track.artist, track: track.title }, auth);
+}
+
+export function unloveTrack(track, auth) {
+  return call('track.unlove', { artist: track.artist, track: track.title }, auth);
+}
+
 export function userInfo(auth) {
   return call('user.getInfo', {}, auth);
 }
